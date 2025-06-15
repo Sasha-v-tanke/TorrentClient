@@ -4,6 +4,7 @@
 #include "logger.h"
 #include "peer.h"
 #include "config.h"
+#include "rated_list.h"
 
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -22,27 +23,33 @@ class TcpConnect {
 public:
     TcpConnect(std::chrono::milliseconds connectTimeout,
                std::chrono::milliseconds readTimeout,
-               std::chrono::milliseconds sendTimeout);
+               std::chrono::milliseconds sendTimeout,
+               std::shared_ptr<RatedPeerList> &ratedList);
 
     ~TcpConnect();
 
-    void CreateConnection(const std::string &ip, int port);
+    void CreateConnection(const Peer &peer);
 
-    void SendData(const std::string &data) const;
+    void SendData(const std::string &data);
 
-    std::string ReceiveData(size_t bufferSize = 0) const;
+    std::string ReceiveData(size_t bufferSize = 0);
 
     void CloseConnection();
 
-    const std::string &GetIp() const;
-
-    int GetPort() const;
-
 private:
-    std::string ip_;
-    int port_ = 0;
+    Peer peer_;
     int sock_ = -1;
-    bool connected_ = false;
     std::chrono::milliseconds connectTimeout_, readTimeout_, sendTimeout_;
+    std::shared_ptr<RatedPeerList> &ratedList_;
     mutable std::shared_mutex mutex_;
+
+    void Success() const {
+        Logger(TcpConnectStruct) << "Success\n";
+        ratedList_->UpdatePeerRating(peer_, true);
+    }
+
+    void Fail() {
+//        CloseConnection();
+        ratedList_->UpdatePeerRating(peer_, false);
+    }
 };

@@ -48,7 +48,7 @@ constexpr std::string_view toString(StructName name) {
         case StructName::Main:
             return "    Main    ";
         default:
-            return "  unknown   ";
+            return "  Unknown   ";
     }
 }
 
@@ -60,16 +60,16 @@ private:
             RunStruct,
             ProducerStruct,
 //            TcpConnectStruct,
-            PieceStorageStruct,
+//            PieceStorageStruct,
             Main,
-            WriterStruct,
+//            WriterStruct,
     };
 
 public:
-    const std::chrono::milliseconds seedConnectTimeout_ = 1000ms;
-    const std::chrono::milliseconds connectTimeout_ = 1s;
-    const std::chrono::milliseconds readTimeout_ = 1000ms;
-    const std::chrono::milliseconds sendTimeout_ = 1000ms;
+    const std::chrono::milliseconds seedConnectTimeout_ = 2000ms;
+    const std::chrono::milliseconds connectTimeout_ = 2s;
+    const std::chrono::milliseconds readTimeout_ = 2000ms;
+    const std::chrono::milliseconds sendTimeout_ = 2000ms;
 
     const size_t threadCount = 50;
 

@@ -7,6 +7,7 @@
 #include "tracker.h"
 #include "piece_storage.h"
 #include "producer.h"
+#include "rated_list.h"
 
 namespace fs = std::filesystem;
 

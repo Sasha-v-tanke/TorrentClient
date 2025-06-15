@@ -4,6 +4,11 @@ const std::string PeerId = "TESTAPPDONTWORRY" + RandomString(4);
 
 int RunDownload(const std::string &output_directory, const std::string &torrent_file, size_t thread_count) {
 
+    std::string path =
+            fs::path(output_directory).parent_path() / "output" /
+            ("output_" + fs::path(torrent_file).filename().string() + ".txt");
+    freopen(path.data(), "w", stdout);
+
     auto err = PrepareDirectory(output_directory);
     if (err) {
         Logger(RunStruct, std::cerr) << "Ошибка: " << err.message()
@@ -29,6 +34,9 @@ int RunDownload(const std::string &output_directory, const std::string &torrent_
     if (peers.empty()) return 1;
 
     Logger(RunStruct) << "Peers found: " << peers.size() << std::endl;
+    auto peersStorage = std::make_shared<RatedPeerList>();
+    for (auto &peer: peers)
+        peersStorage->AddPeer(peer);
 
     std::vector<std::thread> threads;
     std::vector<std::unique_ptr<Producer>> producers;
@@ -39,7 +47,7 @@ int RunDownload(const std::string &output_directory, const std::string &torrent_
 
         for (size_t index = 0; index < thread_count; ++index) {
             producers.emplace_back(
-                    std::make_unique<Producer>(pieceStorage, peers, torrent, PeerId, index)
+                    std::make_unique<Producer>(pieceStorage, peersStorage, torrent, PeerId)
             );
         }
 
@@ -66,6 +74,7 @@ int RunDownload(const std::string &output_directory, const std::string &torrent_
     }
 
     Logger(RunStruct) << "Job done!\n";
+    freopen("/dev/tty", "w", stdout);
     return 0;
 }
 

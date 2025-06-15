@@ -1,12 +1,11 @@
 #include "producer.h"
 
 
-Producer::Producer(PieceStorage &pieceStorage, const std::vector<Peer> &peers, const Torrent &torrent,
-                   std::string selfPeerId, size_t peerIndex) :
+Producer::Producer(PieceStorage &pieceStorage, std::shared_ptr<RatedPeerList> &peers, const Torrent &torrent,
+                   std::string selfPeerId) :
         tf_(torrent),
-        socket_(config.connectTimeout_, config.readTimeout_, config.sendTimeout_),
+        socket_(config.connectTimeout_, config.readTimeout_, config.sendTimeout_, peers),
         pieceStorage_(pieceStorage),
-        peerIndex_(peerIndex),
         peers_(peers),
         selfPeerId_(std::move(selfPeerId)) {
     Logger(ProducerStruct) << "Producer created\n";
@@ -18,18 +17,20 @@ void Producer::Run() {
            (pieceInProgress_ && !pieceInProgress_->AllBlocksRetrieved())) {
         Logger(ProducerStruct) << "Producer make new try\n";
         try {
-            if (EstablishConnection()) {
-                MainLoop();
-            }
+            EstablishConnection();
+            MainLoop();
         } catch (std::exception &e) {
             Logger(ProducerStruct) << "Producer failed: " << e.what() << std::endl;
         }
-        peerIndex_ = (peerIndex_ + 1) % peers_.size();
+        choked_ = false;
+        pendingBlock_ = false;
+        terminate_ = false;
+        socket_.CloseConnection();
     }
     Logger(ProducerStruct) << "Producer finish\n";
 }
 
-bool Producer::EstablishConnection() {
+void Producer::EstablishConnection() {
     terminate_ = false;
     try {
         PerformHandshake();
@@ -38,16 +39,18 @@ bool Producer::EstablishConnection() {
     }
     catch (std::exception &e) {
         Logger(ProducerStruct) << "Producer failed to establish\n";
-        Logger(ProducerStruct, std::cerr) << e.what() << std::endl;
-        return false;
+        Logger(ProducerStruct, std::cerr) << "Producer failed to establish:" << e.what() << std::endl;
+        throw std::runtime_error("Producer failed to establish");
     }
-    Logger(ProducerStruct) << "Connection established\n";
-    return true;
+    Logger(ProducerStruct) << "Connection established\n";\
+
 }
 
 void Producer::PerformHandshake() {
-    socket_.CreateConnection(peers_[peerIndex_].ip, peers_[peerIndex_].port);
-    Logger(ProducerStruct) << "Connect to peer " << peers_[peerIndex_].ip << std::endl;
+    peer_ = peers_->GetTopPeer();
+    socket_.CreateConnection(peer_);
+
+    Logger(ProducerStruct) << "Connect to peer " << peer_.ip << std::endl;
 
     std::string handshake;
     handshake.reserve(68);
@@ -71,7 +74,7 @@ void Producer::PerformHandshake() {
         throw std::runtime_error("Wrong hash");
     }
 
-    peerId_ = response.substr(48, 20);
+    auto peerId = response.substr(48, 20);
     Logger(ProducerStruct) << "Make handshake\n";
 }
 
@@ -82,11 +85,11 @@ void Producer::SendInterested() {
 }
 
 void Producer::ReceiveBitfield() {
-    auto start = std::chrono::steady_clock::now();
+//    auto start = std::chrono::steady_clock::now();
     while (true) {
 
-        auto now = std::chrono::steady_clock::now();
-        if ((now - start) > 5s) throw std::runtime_error("Failed to receive bitField: timeout");;
+//        auto now = std::chrono::steady_clock::now();
+//        if ((now - start) > 5s) throw std::runtime_error("Failed to receive bitField: timeout");;
         Message msg;
         try {
             auto messageStr = socket_.ReceiveData();
@@ -171,11 +174,7 @@ void Producer::MainLoop() {
             if (pieceStorage_.QueueIsEmpty() && pieceInProgress_->AllBlocksRetrieved()) {
                 return;
             }
-            try {
-                RequestPiece();
-            } catch (...) {
-
-            }
+            RequestPiece();
         }
     }
 }

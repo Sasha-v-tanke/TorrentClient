@@ -31,8 +31,6 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    freopen("output.txt", "w", stdout);
-
     if (show_help || output_directory.empty() || torrent_file.empty()) {
         std::cout << "Usage: " << argv[0] << " [OPTIONS] <torrent-file>\n"
                   << "Options:\n"
@@ -58,8 +56,6 @@ int main(int argc, char *argv[]) {
     if (result == 0)
         Logger(Main) << "Job done! Time: " << duration.count() / 1000.0 << " seconds\n";
 
-
-    freopen("/dev/tty", "w", stdout);
 
     return 0;
 }

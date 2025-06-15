@@ -4,6 +4,7 @@
 #include "peer.h"
 #include "torrent_file.h"
 #include "piece_storage.h"
+#include "rated_list.h"
 #include <atomic>
 #include <mutex>
 #include "message.h"
@@ -67,22 +68,21 @@ private:
 
 class Producer {
 public:
-    Producer(PieceStorage &pieceStorage, const std::vector<Peer> &peers, const Torrent &torrent,
-             std::string selfPeerId, size_t peerIndex);
+    Producer(PieceStorage &pieceStorage, std::shared_ptr<RatedPeerList> &peers, const Torrent &torrent,
+             std::string selfPeerId);
 
     void Run();
 
-    bool EstablishConnection();
+    void EstablishConnection();
 
 private:
     const Torrent &tf_;
     TcpConnect socket_;
     PieceStorage &pieceStorage_;
-    size_t peerIndex_ = 0;
-    std::vector<Peer> peers_;
+    std::shared_ptr<RatedPeerList> peers_;
     std::string selfPeerId_;
-    std::string peerId_;
     PeerPiecesAvailability piecesAvailability_;
+    Peer peer_;
     bool choked_ = false;
     bool pendingBlock_ = false;
     bool terminate_ = false;
